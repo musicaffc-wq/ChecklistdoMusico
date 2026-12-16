@@ -34,18 +34,19 @@ button{font:inherit;border:1px solid var(--p);background:transparent;color:var(-
 <input type="text" id="titulo" placeholder="Nome do show ou ensaio (opcional)" maxlength="60">
 <div id="list"></div>
 <form class="add" id="form"><input type="text" id="novo" placeholder="Adicionar item" maxlength="60"><button>Adicionar</button></form>
+<p><button type="button" id="restore" hidden>Restaurar itens excluídos</button></p>
 <div id="out" hidden><img id="result" alt="Imagem com os itens marcados"><p><button id="save" hidden>Baixar imagem</button></p><p id="msg">Você também pode tocar e segurar a imagem para salvar.</p></div>
 </main>
 <div class="bar"><button id="clear">Limpar</button><button class="main" id="gen">Gerar imagem</button></div>
 <script>
 const BASE={"Instrumentos": ["Guitarra", "Violino (com arco, breu e espaleira)", "Violão nylon", "Teclado"], "Áudio, Captação e Elétrica": ["Pré-amplificador", "Fonte do pré-amplificador", "Captador de contato", "Transmissor sem fio", "2 cabos P10 (1 para guitarra e 1 para pré-amplificador)", "Cabo para teclado", "Cabo para violão", "3 baterias reserva", "Extensão"], "Dispositivos e Energia": ["Tablet", "Celular", "Carregador"], "Acessórios e Apoio": ["Estante de partitura", "Palheta"]};
 const $=i=>document.getElementById(i),KEY="checklist-musico";
-let st={on:[],custom:[],titulo:""};
+let st={on:[],custom:[],off:[],titulo:""};
 try{Object.assign(st,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 function keep(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
-function groups(){return Object.entries(BASE).concat(st.custom.length?[["Meus itens",st.custom]]:[])}
+function groups(){return Object.entries(BASE).map(([g,i])=>[g,i.filter(v=>!st.off.includes(v))]).filter(([,i])=>i.length).concat(st.custom.length?[["Meus itens",st.custom]]:[])}
 function draw(){
-  $("list").textContent="";
+  $("list").textContent="";$("restore").hidden=!st.off.length;
   for(const [g,items] of groups()){
     const s=document.createElement("section"),h=document.createElement("h2");h.textContent=g;s.append(h);
     for(const it of items){
@@ -53,8 +54,8 @@ function draw(){
       c.type="checkbox";c.checked=st.on.includes(it);t.textContent=it;
       c.onchange=()=>{st.on=c.checked?[...st.on,it]:st.on.filter(x=>x!==it);$("out").hidden=true;keep()};
       l.append(c,t);
-      if(g==="Meus itens"){const x=document.createElement("button");x.type="button";x.className="x";x.textContent="✕";x.ariaLabel="Remover "+it;
-        x.onclick=e=>{e.preventDefault();st.custom=st.custom.filter(v=>v!==it);st.on=st.on.filter(v=>v!==it);$("out").hidden=true;keep();draw()};l.append(x)}
+      {const x=document.createElement("button");x.type="button";x.className="x";x.textContent="✕";x.ariaLabel="Remover "+it;
+        x.onclick=e=>{e.preventDefault();if(g==="Meus itens")st.custom=st.custom.filter(v=>v!==it);else st.off.push(it);st.on=st.on.filter(v=>v!==it);$("out").hidden=true;keep();draw()};l.append(x)}
       s.append(l);
     }
     $("list").append(s);
@@ -63,9 +64,11 @@ function draw(){
 $("titulo").value=st.titulo;
 $("titulo").oninput=e=>{st.titulo=e.target.value;$("out").hidden=true;keep()};
 $("form").onsubmit=e=>{e.preventDefault();const v=$("novo").value.trim();if(!v)return;
+  st.off=st.off.filter(x=>x!==v);
   if(!groups().some(([,i])=>i.includes(v)))st.custom.push(v);
   if(!st.on.includes(v))st.on.push(v);
   $("novo").value="";$("out").hidden=true;keep();draw()};
+$("restore").onclick=()=>{st.off=[];$("out").hidden=true;keep();draw()};
 $("clear").onclick=()=>{st.on=[];st.titulo="";$("titulo").value="";$("out").hidden=true;keep();draw()};
 function wrap(x,text,max){const out=[];let line="";for(let ch of text.split(/(\s+)/)){if(x.measureText(line+ch).width>max&&line.trim()){out.push(line.trim());line=""}line+=ch;while(x.measureText(line).width>max){let n=line.length-1;while(x.measureText(line.slice(0,n)).width>max)n--;out.push(line.slice(0,n));line=line.slice(n)}}if(line.trim())out.push(line.trim());return out}
 $("gen").onclick=async()=>{
