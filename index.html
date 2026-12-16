@@ -24,6 +24,10 @@ h2{color:var(--p);font-size:1rem;margin:8px 0}
 label{display:flex;gap:12px;align-items:center;padding:9px 0;min-height:28px}
 label span{flex:1}input[type=checkbox]{width:22px;height:22px;accent-color:var(--p);flex:none}
 button{font:inherit;border:1px solid var(--p);background:transparent;color:var(--p);border-radius:10px;padding:11px 14px}
+label:has(input:checked){background:#d6f5d9;color:#14621f;font-weight:700;border-radius:8px}
+label{padding-left:8px!important;padding-right:8px!important}
+label input:checked{accent-color:#1b8a2f}
+@media(prefers-color-scheme:dark){label:has(input:checked){background:#163d1e;color:#8ee89b}}
 .x{border:0;padding:4px 10px}
 .add{display:flex;gap:8px;margin-top:14px}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px;background:var(--bg);display:flex;gap:8px;justify-content:center}
@@ -78,25 +82,34 @@ $("gen").onclick=async()=>{
   $("out").hidden=false;
   if(!items.length){$("result").hidden=true;$("save").hidden=true;$("msg").textContent="Marque pelo menos um item.";$("msg").scrollIntoView();return}
   const logo=$("logo");await logo.decode();
-  const c=document.createElement("canvas"),x=c.getContext("2d"),W=1080,font="44px system-ui,sans-serif";
-  x.font=font;const rows=items.map(i=>wrap(x,i,840));
-  x.font="bold 56px system-ui,sans-serif";const title=wrap(x,st.titulo.trim()||"Meu checklist",920);
-  const lh=360*logo.naturalHeight/logo.naturalWidth>420?420:360*logo.naturalHeight/logo.naturalWidth,lw=lh*logo.naturalWidth/logo.naturalHeight;
-  c.width=W;c.height=lh+title.length*68+rows.reduce((a,r)=>a+r.length*56+30,0)+200;
-  x.fillStyle="#fff";x.fillRect(0,0,W,c.height);
+  const c=document.createElement("canvas"),x=c.getContext("2d");
+  const lh=360,lw=lh*logo.naturalWidth/logo.naturalHeight,W=1240,H=1754,M=90;
+  c.width=W;c.height=H;
+  x.font="bold 56px system-ui,sans-serif";const title=wrap(x,st.titulo.trim()||"Meu checklist",W-2*M);
+  const top=lh+120+title.length*68+20,room=H-top-60;
+  let f=44,cols,cw,columns;
+  fit:for(;f>=6;f--)for(cols=1;cols<=(f>30?2:4);cols++){
+    cw=(W-2*M)/cols;x.font=f+"px system-ui,sans-serif";columns=[[]];let used=0;
+    for(const i of items){const r=wrap(x,i,cw-f*2.6),h=r.length*f*1.25+f*.6;
+      if(used+h>room&&used){columns.push([]);used=0}columns[columns.length-1].push(r);used+=h}
+    if(columns.length<=cols)break fit;
+  }
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);
   x.drawImage(logo,(W-lw)/2,40,lw,lh);
   let y=lh+120;x.fillStyle="#6f1478";x.textAlign="center";x.font="bold 56px system-ui,sans-serif";
   for(const t of title){x.fillText(t,W/2,y);y+=68}
-  y+=36;x.textAlign="left";x.font=font;
-  for(const r of rows){
-    x.strokeStyle="#6f1478";x.lineWidth=4;x.strokeRect(90,y-34,38,38);
-    x.lineWidth=6;x.beginPath();x.moveTo(98,y-16);x.lineTo(107,y-6);x.lineTo(122,y-26);x.stroke();
-    x.fillStyle="#241526";for(const t of r){x.fillText(t,160,y);y+=56}y+=30;
-  }
-  $("result").src=c.toDataURL("image/png");$("result").hidden=false;
+  x.textAlign="left";x.font=f+"px system-ui,sans-serif";
+  columns.forEach((col,n)=>{const left=M+n*cw;let y=top+f;
+    for(const r of col){
+      const b=f*.85;x.strokeStyle="#6f1478";x.lineWidth=f*.09;x.strokeRect(left,y-b*.9,b,b);
+      x.lineWidth=f*.13;x.beginPath();x.moveTo(left+b*.2,y-b*.45);x.lineTo(left+b*.43,y-b*.18);x.lineTo(left+b*.83,y-b*.7);x.stroke();
+      x.fillStyle="#241526";for(const t of r){x.fillText(t,left+f*1.6,y);y+=f*1.25}y+=f*.6;
+    }
+  });
+  $("result").src=c.toDataURL("image/jpeg",.92);$("result").hidden=false;
   $("msg").textContent="Você também pode tocar e segurar a imagem para salvar.";
   $("save").hidden=!dl&&!!window.claude;
-  $("save").onclick=()=>c.toBlob(async b=>{if(!dl){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="checklist-musico.png";document.body.append(a);a.click();a.remove();return}try{await dl.save({filename:"checklist-musico.png",data:b})}catch(e){$("msg").textContent="Não foi possível baixar. Toque e segure a imagem para salvar."}});
+  $("save").onclick=()=>c.toBlob(async b=>{if(!dl){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="checklist-musico.jpg";document.body.append(a);a.click();a.remove();return}try{await dl.save({filename:"checklist-musico.jpg",data:b})}catch(e){$("msg").textContent="Não foi possível baixar. Toque e segure a imagem para salvar."}},"image/jpeg",.92);
   await $("result").decode();$("out").scrollIntoView({behavior:"smooth"});
 };
 let dl=null;window.claude?.use?.("downloads").then(d=>{dl=d;if(d&&!$("result").hidden&&!$("out").hidden)$("save").hidden=false});
