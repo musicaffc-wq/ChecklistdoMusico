@@ -28,6 +28,7 @@ label:has(input:checked){background:#d6f5d9;color:#14621f;font-weight:700;border
 label{padding-left:8px!important;padding-right:8px!important}
 label input:checked{accent-color:#1b8a2f}
 @media(prefers-color-scheme:dark){label:has(input:checked){background:#163d1e;color:#8ee89b}}
+.ed{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0}.ed input{flex:1 1 100%}
 .x{border:0;padding:4px 10px}
 .add{display:flex;gap:8px;margin-top:14px}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px;background:var(--bg);display:flex;gap:8px;justify-content:center}
@@ -45,21 +46,39 @@ label input:checked{accent-color:#1b8a2f}
 <script>
 const BASE={"Instrumentos": ["Guitarra", "Violino (com arco, breu e espaleira)", "Violão nylon", "Teclado"], "Áudio, Captação e Elétrica": ["Pré-amplificador", "Fonte do pré-amplificador", "Captador de contato", "Transmissor sem fio", "2 cabos P10 (1 para guitarra e 1 para pré-amplificador)", "Cabo para teclado", "Cabo para violão", "3 baterias reserva", "Extensão"], "Dispositivos e Energia": ["Tablet", "Celular", "Carregador"], "Acessórios e Apoio": ["Estante de partitura", "Palheta"]};
 const $=i=>document.getElementById(i),KEY="checklist-musico";
-let st={on:[],custom:[],off:[],titulo:""};
+let st={on:[],custom:[],off:[],edit:{},titulo:""};
 try{Object.assign(st,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 function keep(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
-function groups(){return Object.entries(BASE).map(([g,i])=>[g,i.filter(v=>!st.off.includes(v))]).filter(([,i])=>i.length).concat(st.custom.length?[["Meus itens",st.custom]]:[])}
+let editing=null;
+const orig=n=>Object.keys(st.edit).find(k=>st.edit[k]===n)||n;
+function rename(g,old,v){
+  if(!v||v===old)return true;
+  const o=orig(old),used=groups().flatMap(([,i])=>i).concat(Object.values(BASE).flat().filter(n=>n!==o));
+  if(used.includes(v))return false;
+  if(g==="Meus itens")st.custom=st.custom.map(x=>x===old?v:x);else st.edit[o]=v;
+  st.on=st.on.map(x=>x===old?v:x);$("out").hidden=true;keep();return true}
+function groups(){return Object.entries(BASE).map(([g,i])=>[g,i.filter(v=>!st.off.includes(v)).map(v=>st.edit[v]||v)]).filter(([,i])=>i.length).concat(st.custom.length?[["Meus itens",st.custom]]:[])}
 function draw(){
   label();$("list").textContent="";$("restore").hidden=!st.off.length;
   for(const [g,items] of groups()){
     const s=document.createElement("section"),h=document.createElement("h2");h.textContent=g;s.append(h);
     for(const it of items){
+      if(it===editing){
+        const f=document.createElement("form"),i=document.createElement("input"),ok=document.createElement("button"),no=document.createElement("button");
+        f.className="ed";i.type="text";i.id="edit";i.value=it;i.maxLength=60;i.ariaLabel="Novo nome do item";
+        ok.textContent="Salvar";no.textContent="Cancelar";no.type="button";
+        f.onsubmit=e=>{e.preventDefault();if(rename(g,it,i.value.trim())){editing=null;draw()}else{i.setCustomValidity("Já existe um item com esse nome");i.reportValidity()}};
+        i.oninput=()=>i.setCustomValidity("");no.onclick=()=>{editing=null;draw()};
+        f.append(i,ok,no);s.append(f);continue;
+      }
       const l=document.createElement("label"),c=document.createElement("input"),t=document.createElement("span");
       c.type="checkbox";c.checked=st.on.includes(it);t.textContent=it;
       c.onchange=()=>{st.on=c.checked?[...st.on,it]:st.on.filter(x=>x!==it);$("out").hidden=true;keep();label()};
       l.append(c,t);
-      {const x=document.createElement("button");x.type="button";x.className="x";x.textContent="✕";x.ariaLabel="Remover "+it;
-        x.onclick=e=>{e.preventDefault();if(g==="Meus itens")st.custom=st.custom.filter(v=>v!==it);else st.off.push(it);st.on=st.on.filter(v=>v!==it);$("out").hidden=true;keep();draw()};l.append(x)}
+      {const ed=document.createElement("button");ed.type="button";ed.className="x";ed.textContent="✎";ed.ariaLabel="Editar "+it;
+        ed.onclick=e=>{e.preventDefault();editing=it;draw();$("edit").focus()};l.append(ed);
+        const x=document.createElement("button");x.type="button";x.className="x";x.textContent="✕";x.ariaLabel="Remover "+it;
+        x.onclick=e=>{e.preventDefault();if(g==="Meus itens")st.custom=st.custom.filter(v=>v!==it);else st.off.push(orig(it));st.on=st.on.filter(v=>v!==it);$("out").hidden=true;keep();draw()};l.append(x)}
       s.append(l);
     }
     $("list").append(s);
@@ -68,7 +87,7 @@ function draw(){
 $("titulo").value=st.titulo;
 $("titulo").oninput=e=>{st.titulo=e.target.value;$("out").hidden=true;keep()};
 $("form").onsubmit=e=>{e.preventDefault();const v=$("novo").value.trim();if(!v)return;
-  st.off=st.off.filter(x=>x!==v);
+  st.off=st.off.filter(x=>x!==orig(v));
   if(!groups().some(([,i])=>i.includes(v)))st.custom.push(v);
   if(!st.on.includes(v))st.on.push(v);
   $("novo").value="";$("out").hidden=true;keep();draw()};
