@@ -37,7 +37,7 @@ button{font:inherit;border:1px solid var(--p);background:transparent;color:var(-
 <p><button type="button" id="restore" hidden>Restaurar itens excluídos</button></p>
 <div id="out" hidden><img id="result" alt="Imagem com os itens marcados"><p><button id="save" hidden>Baixar imagem</button></p><p id="msg">Você também pode tocar e segurar a imagem para salvar.</p></div>
 </main>
-<div class="bar"><button id="clear">Limpar</button><button class="main" id="gen">Gerar imagem</button></div>
+<div class="bar"><button id="all">Marcar tudo</button><button class="main" id="gen">Gerar imagem</button></div>
 <script>
 const BASE={"Instrumentos": ["Guitarra", "Violino (com arco, breu e espaleira)", "Violão nylon", "Teclado"], "Áudio, Captação e Elétrica": ["Pré-amplificador", "Fonte do pré-amplificador", "Captador de contato", "Transmissor sem fio", "2 cabos P10 (1 para guitarra e 1 para pré-amplificador)", "Cabo para teclado", "Cabo para violão", "3 baterias reserva", "Extensão"], "Dispositivos e Energia": ["Tablet", "Celular", "Carregador"], "Acessórios e Apoio": ["Estante de partitura", "Palheta"]};
 const $=i=>document.getElementById(i),KEY="checklist-musico";
@@ -46,13 +46,13 @@ try{Object.assign(st,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 function keep(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 function groups(){return Object.entries(BASE).map(([g,i])=>[g,i.filter(v=>!st.off.includes(v))]).filter(([,i])=>i.length).concat(st.custom.length?[["Meus itens",st.custom]]:[])}
 function draw(){
-  $("list").textContent="";$("restore").hidden=!st.off.length;
+  label();$("list").textContent="";$("restore").hidden=!st.off.length;
   for(const [g,items] of groups()){
     const s=document.createElement("section"),h=document.createElement("h2");h.textContent=g;s.append(h);
     for(const it of items){
       const l=document.createElement("label"),c=document.createElement("input"),t=document.createElement("span");
       c.type="checkbox";c.checked=st.on.includes(it);t.textContent=it;
-      c.onchange=()=>{st.on=c.checked?[...st.on,it]:st.on.filter(x=>x!==it);$("out").hidden=true;keep()};
+      c.onchange=()=>{st.on=c.checked?[...st.on,it]:st.on.filter(x=>x!==it);$("out").hidden=true;keep();label()};
       l.append(c,t);
       {const x=document.createElement("button");x.type="button";x.className="x";x.textContent="✕";x.ariaLabel="Remover "+it;
         x.onclick=e=>{e.preventDefault();if(g==="Meus itens")st.custom=st.custom.filter(v=>v!==it);else st.off.push(it);st.on=st.on.filter(v=>v!==it);$("out").hidden=true;keep();draw()};l.append(x)}
@@ -69,7 +69,9 @@ $("form").onsubmit=e=>{e.preventDefault();const v=$("novo").value.trim();if(!v)r
   if(!st.on.includes(v))st.on.push(v);
   $("novo").value="";$("out").hidden=true;keep();draw()};
 $("restore").onclick=()=>{st.off=[];$("out").hidden=true;keep();draw()};
-$("clear").onclick=()=>{st.on=[];st.titulo="";$("titulo").value="";$("out").hidden=true;keep();draw()};
+$("all").onclick=()=>{st.on=allOn()?[]:groups().flatMap(([,i])=>i);$("out").hidden=true;keep();draw()};
+function allOn(){const i=groups().flatMap(([,v])=>v);return i.length>0&&i.every(v=>st.on.includes(v))}
+function label(){$("all").textContent=allOn()?"Desmarcar tudo":"Marcar tudo"}
 function wrap(x,text,max){const out=[];let line="";for(let ch of text.split(/(\s+)/)){if(x.measureText(line+ch).width>max&&line.trim()){out.push(line.trim());line=""}line+=ch;while(x.measureText(line).width>max){let n=line.length-1;while(x.measureText(line.slice(0,n)).width>max)n--;out.push(line.slice(0,n));line=line.slice(n)}}if(line.trim())out.push(line.trim());return out}
 $("gen").onclick=async()=>{
   const items=groups().flatMap(([,i])=>i).filter(i=>st.on.includes(i));
